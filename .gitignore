@@ -1,0 +1,12 @@
+.env
+*.env
+__pycache__/
+*.pyc
+data/
+*.db
+*.db-*
+.venv/
+.ruff_cache/
+.pytest_cache/
+REVISION
+.relay.env*
