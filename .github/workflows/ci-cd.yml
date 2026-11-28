@@ -33,6 +33,9 @@ jobs:
       - name: Format check
         run: uv run ruff format --check .
 
+      - name: Shell scripts
+        run: uv run shellcheck run.sh scripts/*.sh scripts/remote/*.sh
+
       - name: Tests
         run: uv run pytest -q
 
