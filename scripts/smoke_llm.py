@@ -1,6 +1,6 @@
 """Live LLM smoke test. Run on the Sprite:
 
-cd ~/relay && set -a && . ~/.relay.env && set +a && .venv/bin/python scripts/smoke_llm.py
+cd ~/relay-app/current && set -a && . ~/.relay.env && set +a && .venv/bin/python scripts/smoke_llm.py
 """
 
 import os

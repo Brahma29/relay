@@ -228,8 +228,16 @@ Format: **Context → Decision → Alternatives → Why → Consequences → Rev
 
 ### 🧱 D17. Tooling and delivery
 - **Decision:** `uv` (`pyproject.toml` + `uv.lock`, Python 3.13, the same versions everywhere), ruff, pytest.
-  GitHub Actions: lint → format → tests → deploy (main only, one deploy at a time). `scripts/deploy.sh`: sprite CLI
-  push → `uv sync --frozen` → restart tmux → health check (90 s for "Bolt app is running"). `REVISION` records the deployed commit.
+  GitHub Actions: lint → format → shellcheck → tests → deploy (main only, one deploy at a time).
+  **Release-based deploys** (Capistrano/Kamal pattern):
+  1. `git archive <sha>` builds one artifact.
+  2. The artifact is uploaded and `scripts/remote/release.sh` runs on the Sprite.
+  3. That script unpacks to `releases/<sha>`, runs `uv sync --frozen`, switches the `current` symlink in one step
+     and restarts the Sprite service.
+  4. `/healthz` must report Slack connected on that exact revision, otherwise the script
+     **rolls back automatically**. `deploy.sh --rollback` switches back manually. 5 releases are kept.
+  - *History:* the first script uploaded files one by one and changed code in place. One failed upload left
+    a half-written app, which led to this rewrite.
 - **Secrets:** GitHub holds only `SPRITES_TOKEN`. Slack tokens live in `~/.relay.env` (600) on the Sprite.
   The LLM key lives only in the Fly gateway.
 
@@ -277,7 +285,7 @@ Format: **Context → Decision → Alternatives → Why → Consequences → Rev
 |---|---|---|
 | Extraction quality unmeasured beyond the smoke test | Unknown precision/recall | Eval suite (next) |
 | Sprite goes cold or its host fails | Bot silent until woken | Sprite service + `/healthz` + 5-min keep-alive cron (D10). If a host is stuck, create a new Sprite and point `SPRITE_NAME` at it (happened once: `relay` → `relay-2`) |
-| No rollback | A bad deploy needs a revert commit | `sprite checkpoint create` before each deploy |
+| Bad release | Relay down or misbehaving | Automatic rollback on a failed health check; `scripts/deploy.sh --rollback` for releases that are healthy but wrong (tested both) |
 | Low OpenRouter credit | Calls fail mid-demo | Top up about $5 |
 | Entity graph absent | Multi-hop and customer/product questions weaker | Post-hackathon |
 | Weekend-relative dates | "Friday" on a Saturday = next week; looks odd in the demo | Record the demo on a weekday or use `/relay clock` |

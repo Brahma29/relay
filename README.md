@@ -186,10 +186,17 @@ See [`.env.example`](.env.example). Optional settings:
 
 ### 4. Deploy
 ```bash
-scripts/deploy.sh relay-2
+scripts/deploy.sh relay-2              # deploy the current commit
+scripts/deploy.sh --rollback relay-2   # switch back to the previous release
 ```
-The script uploads to a staging folder (with retries), swaps it in, runs `uv sync --frozen`, creates or restarts
-the `relay` Sprite service, and waits until `/healthz` reports Slack connected.
+This is a release-based deploy, the same pattern as Capistrano or Kamal:
+1. `git archive` builds one artifact containing exactly the commit.
+2. The artifact is uploaded, and [`scripts/remote/release.sh`](scripts/remote/release.sh) runs on the Sprite.
+3. That script unpacks it into `~/relay-app/releases/<sha>` and runs `uv sync --frozen`.
+4. It switches the `current` symlink in one step and restarts the `relay` Sprite service.
+5. It waits for `/healthz` to report Slack connected **on the new commit**.
+6. If the new release is unhealthy, it **rolls back automatically** to the previous one.
+7. The last 5 releases are kept.
 
 ### CI/CD
 - **`.github/workflows/ci-cd.yml`:** on every push and PR it runs ruff, the format check and pytest. On `main` it
