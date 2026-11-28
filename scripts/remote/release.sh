@@ -22,7 +22,7 @@ healthy_at() {
   curl -fsS --max-time 3 "$HEALTH_URL" 2>/dev/null | python3 -c '
 import json, sys
 body = json.load(sys.stdin)
-sys.exit(0 if body.get("ok") and body.get("revision") == sys.argv[1] else 1)' "$1"
+sys.exit(0 if body.get("ok") and body.get("revision") == sys.argv[1] else 1)' "$1" 2>/dev/null
 }
 
 wait_healthy() {
