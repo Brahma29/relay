@@ -76,6 +76,28 @@ CREATE TABLE IF NOT EXISTS memories (
 CREATE INDEX IF NOT EXISTS idx_memories_ws_kind ON memories (workspace_id, kind, status);
 CREATE INDEX IF NOT EXISTS idx_memories_owner ON memories (workspace_id, owner_id);
 
+CREATE TABLE IF NOT EXISTS reminders (
+    id              INTEGER PRIMARY KEY,
+    workspace_id    TEXT NOT NULL,
+    memory_id       INTEGER NOT NULL REFERENCES memories(id),
+    recipient_id    TEXT NOT NULL,
+    kind            TEXT NOT NULL,
+    scheduled_at    TEXT NOT NULL,
+    status          TEXT NOT NULL DEFAULT 'pending',
+    note            TEXT,
+    attempts        INTEGER NOT NULL DEFAULT 0,
+    last_attempt_at TEXT,
+    sent_at         TEXT,
+    slack_channel   TEXT,
+    slack_ts        TEXT,
+    error           TEXT,
+    created_by      TEXT,
+    created_at      TEXT NOT NULL,
+    UNIQUE (memory_id, kind, recipient_id, scheduled_at)
+);
+CREATE INDEX IF NOT EXISTS idx_reminders_due ON reminders (status, scheduled_at);
+CREATE INDEX IF NOT EXISTS idx_reminders_memory ON reminders (memory_id);
+
 CREATE TABLE IF NOT EXISTS audit_log (
     id                INTEGER PRIMARY KEY,
     at                TEXT NOT NULL,

@@ -13,13 +13,16 @@ from app.repositories.channels import ChannelRepository
 from app.repositories.memories import MemoryRepository
 from app.repositories.messages import MessageRepository
 from app.repositories.people import PeopleRepository
+from app.repositories.reminders import ReminderRepository
 from app.services.assistant import AssistantService
 from app.services.extraction import ExtractionService
+from app.services.reminders import ReminderService
 from app.services.retrieval import RetrievalService
 from app.slack.commands import RelayCommandHandler
 from app.slack.events import SlackEventHandler
 from app.slack.formatting import SlackFormatter
 from app.slack.gateway import SlackGateway
+from app.slack.scheduler import ReminderScheduler
 from app.slack.service import SlackService
 from app.slack.worker import ExtractionWorker
 
@@ -36,6 +39,7 @@ class Container:
     messages: MessageRepository
     memories: MemoryRepository
     retrieval: RetrievalService
+    reminders: ReminderService
     extraction: ExtractionService
     assistant: AssistantService
 
@@ -52,6 +56,15 @@ def build_container(settings: Settings, *, embedder: Embedder | None = None, mod
     messages = MessageRepository(db)
     memories = MemoryRepository(db, embedder)
     retrieval = RetrievalService(db, embedder, clock, people, messages, channels)
+    reminders = ReminderService(
+        settings=settings,
+        clock=clock,
+        reminders=ReminderRepository(db),
+        memories=memories,
+        people=people,
+        retrieval=retrieval,
+    )
+    memories.subscribe(reminders.sync)
 
     extraction = ExtractionService(
         model=model,
@@ -73,6 +86,7 @@ def build_container(settings: Settings, *, embedder: Embedder | None = None, mod
         memories=memories,
         messages=messages,
         retrieval=retrieval,
+        reminders=reminders,
     )
     return Container(
         settings=settings,
@@ -85,6 +99,7 @@ def build_container(settings: Settings, *, embedder: Embedder | None = None, mod
         messages=messages,
         memories=memories,
         retrieval=retrieval,
+        reminders=reminders,
         extraction=extraction,
         assistant=assistant,
     )
@@ -95,6 +110,7 @@ def build_slack_service(c: Container) -> SlackService:
     gateway = SlackGateway(app.client, c.people, c.messages)
     worker = ExtractionWorker(c.extraction, c.messages, gateway)
     formatter = SlackFormatter(c.clock, c.people, c.retrieval)
+    scheduler = ReminderScheduler(c.reminders, c.memories, gateway, c.settings.reminder_interval_seconds)
     events = SlackEventHandler(
         gateway=gateway,
         assistant=c.assistant,
@@ -107,6 +123,8 @@ def build_slack_service(c: Container) -> SlackService:
         gateway=gateway,
         worker=worker,
         formatter=formatter,
+        scheduler=scheduler,
+        reminders=c.reminders,
         clock=c.clock,
         channels=c.channels,
         memories=c.memories,
@@ -119,6 +137,7 @@ def build_slack_service(c: Container) -> SlackService:
         app_token=c.settings.slack_app_token,
         gateway=gateway,
         worker=worker,
+        scheduler=scheduler,
         events=events,
         commands=commands,
     )

@@ -23,6 +23,10 @@ class Settings:
     task_confidence_threshold: float = 0.75
     dedupe_similarity: float = 0.93
     default_due_hour: int = 17
+    reminder_policy: str = "-24h,0h,+24h"
+    escalate_after_hours: int = 48
+    quiet_hours: str = ""
+    reminder_interval_seconds: int = 30
 
     @property
     def tz(self) -> ZoneInfo:
@@ -45,6 +49,10 @@ class Settings:
             task_confidence_threshold=float(env("RELAY_TASK_CONFIDENCE", "0.75")),
             dedupe_similarity=float(env("RELAY_DEDUPE_SIMILARITY", "0.93")),
             default_due_hour=int(env("RELAY_DEFAULT_DUE_HOUR", "17")),
+            reminder_policy=env("RELAY_REMINDER_POLICY", "-24h,0h,+24h"),
+            escalate_after_hours=int(env("RELAY_ESCALATE_AFTER_HOURS", "48")),
+            quiet_hours=env("RELAY_QUIET_HOURS", ""),
+            reminder_interval_seconds=int(env("RELAY_REMINDER_INTERVAL", "30")),
         )
 
     def missing(self) -> list[str]:

@@ -102,7 +102,13 @@ def list_tasks(
         due_before=_due(ctx, due_before),
         project=project,
     )
-    return {"tasks": [d.retrieval.describe(r) for r in rows]}
+    tasks = []
+    for r in rows:
+        task = d.retrieval.describe(r)
+        if last := d.reminders.last_sent(r["id"]):
+            task["last_reminder"] = f"{last['kind']} to {last['to']}, {last['when']}"
+        tasks.append(task)
+    return {"tasks": tasks}
 
 
 def get_memory(ctx: Ctx, memory_id: int) -> dict:
@@ -122,6 +128,7 @@ def get_memory(ctx: Ctx, memory_id: int) -> dict:
             d.retrieval.describe(h, with_source=False) for h in d.memories.history(memory_id, d.workspace_id)
         ],
         "change_log": d.memories.changes_log(memory_id)[-10:],
+        "reminders": d.reminders.history(memory_id),
     }
 
 
@@ -253,6 +260,68 @@ def forget_memory(ctx: Ctx, memory_id: int) -> dict:
     return {"deleted": d.memories.soft_delete(memory_id, d.workspace_id, actor=d.user_id)}
 
 
+def schedule_reminder(ctx: Ctx, memory_id: int, at: str, recipient: str | None = None, note: str | None = None) -> dict:
+    """Schedule a one-off reminder about a memory, e.g. "remind Rahul tomorrow at 10 about the proposal".
+
+    Args:
+        memory_id: The task or memory the reminder is about.
+        at: When to send it, as an ISO date or datetime.
+        recipient: Who gets the DM (name, Slack ID or "me"). Defaults to the task owner, else the user.
+        note: Optional custom reminder text.
+    """
+    d = ctx.deps
+    memory = d.memories.get(memory_id, d.workspace_id)
+    if not memory:
+        return {"error": f"memory #{memory_id} not found"}
+    when = d.clock.parse(at)
+    if not when:
+        raise ModelRetry(f"Could not parse {at!r}. Use ISO 8601, e.g. 2026-12-04T10:00:00+05:30.")
+    if when <= d.clock.now():
+        raise ModelRetry(f"{at} is in the past. Current time is {d.clock.now():%Y-%m-%d %H:%M}.")
+    try:
+        recipient_id = _person(ctx, recipient) or memory.get("owner_id") or d.user_id
+    except PersonNotFound as e:
+        return {"error": str(e)}
+    return {"scheduled": d.reminders.schedule(memory, when, recipient_id=recipient_id, note=note, created_by=d.user_id)}
+
+
+def list_reminders(ctx: Ctx, recipient: str | None = None) -> dict:
+    """List upcoming (not yet sent) reminders, optionally only those for one person.
+
+    Args:
+        recipient: Only reminders for this person (name, Slack ID or "me").
+    """
+    try:
+        recipient_id = _person(ctx, recipient)
+    except PersonNotFound as e:
+        return {"error": str(e)}
+    return {"upcoming": ctx.deps.reminders.upcoming(ctx.deps.workspace_id, recipient_id)}
+
+
+def cancel_reminders(ctx: Ctx, memory_id: int) -> dict:
+    """Cancel all pending reminders for a memory ("cancel that follow-up"). The task itself is unchanged.
+
+    Args:
+        memory_id: The task or memory whose pending reminders should be cancelled.
+    """
+    d = ctx.deps
+    if not d.memories.get(memory_id, d.workspace_id):
+        return {"error": f"memory #{memory_id} not found"}
+    return {"cancelled": d.reminders.cancel_for(memory_id, actor=d.user_id)}
+
+
 TOOLS = [
-    Tool(fn) for fn in (search_memory, list_tasks, get_memory, update_memory, create_task, save_memory, forget_memory)
+    Tool(fn)
+    for fn in (
+        search_memory,
+        list_tasks,
+        get_memory,
+        update_memory,
+        create_task,
+        save_memory,
+        forget_memory,
+        schedule_reminder,
+        list_reminders,
+        cancel_reminders,
+    )
 ]

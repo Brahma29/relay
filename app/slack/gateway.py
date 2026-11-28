@@ -45,7 +45,7 @@ class SlackGateway:
         except SlackApiError:
             pass
 
-    def post(self, workspace_id: str, channel: str, text: str, thread_ts: str | None = None) -> None:
+    def post(self, workspace_id: str, channel: str, text: str, thread_ts: str | None = None) -> str:
         resp = self.client.chat_postMessage(
             channel=channel, text=text, thread_ts=thread_ts, unfurl_links=False, unfurl_media=False
         )
@@ -58,6 +58,11 @@ class SlackGateway:
             text=text,
             source="bot",
         )
+        return resp["ts"]
+
+    def send_dm(self, workspace_id: str, user_id: str, text: str) -> tuple[str, str]:
+        channel = self.client.conversations_open(users=user_id)["channel"]["id"]
+        return channel, self.post(workspace_id, channel, text)
 
     def ensure_people(self, workspace_id: str, author: str | None, text: str | None) -> None:
         for user_id in {author, *MENTION_RE.findall(text or "")}:

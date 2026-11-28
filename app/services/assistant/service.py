@@ -16,6 +16,7 @@ from app.repositories.people import PeopleRepository
 from app.services.assistant.deps import AssistantDeps
 from app.services.assistant.tools import TOOLS
 from app.services.prompts import ASSISTANT_INSTRUCTIONS
+from app.services.reminders import ReminderService
 from app.services.retrieval import RetrievalService
 
 log = logging.getLogger(__name__)
@@ -34,7 +35,14 @@ def _instructions(ctx: RunContext[AssistantDeps]) -> str:
         user_name=d.people.name_of(d.workspace_id, d.user_id),
         user_id=d.user_id,
         roster=d.people.roster_text(d.workspace_id),
+        recent_reminders=_recent_reminders(d),
     )
+
+
+def _recent_reminders(d: AssistantDeps) -> str:
+    sent = d.reminders.recently_sent(d.workspace_id, d.user_id)
+    lines = [f"- [#{r['memory_id']}] {r['kind']} reminder sent {r['when']}" for r in sent]
+    return "\n".join(lines) or "(none)"
 
 
 class AssistantService:
@@ -48,8 +56,10 @@ class AssistantService:
         memories: MemoryRepository,
         messages: MessageRepository,
         retrieval: RetrievalService,
+        reminders: ReminderService,
     ):
         self._runner = runner
+        self._reminders = reminders
         self._clock = clock
         self._people = people
         self._memories = memories
@@ -72,6 +82,7 @@ class AssistantService:
             people=self._people,
             memories=self._memories,
             retrieval=self._retrieval,
+            reminders=self._reminders,
         )
         try:
             result = self._runner.run(

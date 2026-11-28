@@ -1,3 +1,5 @@
+from collections.abc import Callable
+
 import numpy as np
 
 from app.ai.embeddings import Embedder, from_blob, to_blob
@@ -10,6 +12,14 @@ class MemoryRepository:
     def __init__(self, db: Database, embedder: Embedder):
         self._db = db
         self._embedder = embedder
+        self._listeners: list[Callable[[int, str], None]] = []
+
+    def subscribe(self, listener: Callable[[int, str], None]) -> None:
+        self._listeners.append(listener)
+
+    def _changed(self, memory_id: int, workspace_id: str) -> None:
+        for listener in self._listeners:
+            listener(memory_id, workspace_id)
 
     def get(self, memory_id: int, workspace_id: str, include_deleted: bool = False) -> dict | None:
         sql = "SELECT * FROM memories WHERE id=? AND workspace_id=?"
@@ -101,6 +111,7 @@ class MemoryRepository:
                     "supersedes_id": supersedes_id,
                 },
             )
+        self._changed(memory_id, workspace_id)
         return memory_id
 
     def update(
@@ -135,6 +146,7 @@ class MemoryRepository:
                 before=before,
                 after=changes,
             )
+        self._changed(memory_id, workspace_id)
         return {"before": before, "after": changes}
 
     def soft_delete(self, memory_id: int, workspace_id: str, *, actor: str) -> bool:
@@ -155,6 +167,7 @@ class MemoryRepository:
                 target_id=memory_id,
                 before={"content": current["content"], "kind": current["kind"]},
             )
+        self._changed(memory_id, workspace_id)
         return True
 
     def history(self, memory_id: int, workspace_id: str) -> list[dict]:
@@ -204,6 +217,18 @@ class MemoryRepository:
             if score > best_score:
                 best, best_score = row_to_dict(r), score
         return best, best_score
+
+    def active_task_ids(self) -> dict[str, list[int]]:
+        with self._db.read() as conn:
+            rows = conn.execute(
+                """SELECT workspace_id, id FROM memories WHERE deleted_at IS NULL
+                   AND kind IN ('task', 'commitment') AND status IN ('open', 'in_progress', 'blocked')
+                   AND due_at IS NOT NULL"""
+            ).fetchall()
+        by_workspace: dict[str, list[int]] = {}
+        for r in rows:
+            by_workspace.setdefault(r["workspace_id"], []).append(r["id"])
+        return by_workspace
 
     def projects(self, workspace_id: str) -> list[str]:
         with self._db.read() as conn:

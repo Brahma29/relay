@@ -6,9 +6,11 @@ DecisionStatus = Literal["proposed", "accepted", "rejected", "superseded"]
 NoteStatus = Literal["active"]
 MemoryStatus = Literal[TaskStatus, DecisionStatus, NoteStatus]
 MessageSource = Literal["channel", "dm", "bot"]
+ReminderKind = Literal["pre_due", "due", "overdue", "escalate", "explicit"]
 
 TRACKABLE_KINDS: tuple[str, ...] = ("task", "commitment")
 OPEN_TASK_STATUSES: tuple[str, ...] = ("unconfirmed", "open", "in_progress", "blocked")
+ACTIVE_TASK_STATUSES: tuple[str, ...] = ("open", "in_progress", "blocked")
 HISTORICAL_STATUSES: tuple[str, ...] = ("superseded", "cancelled", "rejected")
 
 

@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from app.core.clock import Clock
 from app.repositories.memories import MemoryRepository
 from app.repositories.people import PeopleRepository
+from app.services.reminders import ReminderService
 from app.services.retrieval import RetrievalService
 
 
@@ -14,3 +15,4 @@ class AssistantDeps:
     people: PeopleRepository
     memories: MemoryRepository
     retrieval: RetrievalService
+    reminders: ReminderService

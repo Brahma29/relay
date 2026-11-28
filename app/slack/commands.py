@@ -13,11 +13,13 @@ from app.repositories.channels import ChannelRepository
 from app.repositories.memories import MemoryRepository
 from app.repositories.messages import MessageRepository
 from app.repositories.people import PeopleRepository
+from app.services.reminders import ReminderService
 from app.services.retrieval import RetrievalService
 from app.slack.events import ALLOWED_SUBTYPES
 from app.slack.formatting import SlackFormatter
 from app.slack.gateway import SlackGateway
 from app.slack.help import HELP
+from app.slack.scheduler import ReminderScheduler
 from app.slack.worker import ExtractionWorker
 
 log = logging.getLogger(__name__)
@@ -42,6 +44,8 @@ class RelayCommandHandler:
         gateway: SlackGateway,
         worker: ExtractionWorker,
         formatter: SlackFormatter,
+        scheduler: ReminderScheduler,
+        reminders: ReminderService,
         clock: Clock,
         channels: ChannelRepository,
         memories: MemoryRepository,
@@ -52,6 +56,8 @@ class RelayCommandHandler:
         self._gateway = gateway
         self._worker = worker
         self._fmt = formatter
+        self._scheduler = scheduler
+        self._reminders = reminders
         self._clock = clock
         self._channels = channels
         self._memories = memories
@@ -64,6 +70,7 @@ class RelayCommandHandler:
             "import": self.import_history,
             "tasks": self.tasks,
             "decisions": self.decisions,
+            "reminders": self.reminders,
             "memory": self.memory,
             "show": self.show,
             "forget": self.forget,
@@ -172,6 +179,23 @@ class RelayCommandHandler:
             rows = self._retrieval.list_tasks(ws, owner_id=user_id)
         c.respond(f"*{title}*\n" + self._fmt.memory_lines(rows, "_Nothing pending._"))
 
+    def reminders(self, c: CommandContext) -> None:
+        mine = c.arg.lower() not in ("all", "everyone")
+        recipient = c.user_id if mine else None
+        upcoming = self._reminders.upcoming(c.workspace_id, recipient)
+        sent = self._reminders.recently_sent(c.workspace_id, recipient)
+
+        def line(r: dict) -> str:
+            note = f" · “{r['note']}”" if r.get("note") else ""
+            return f"• #{r['memory_id']} · {r['kind']} → {r['to']} · {r['when']}{note}"
+
+        c.respond(
+            f"*{'Your reminders' if mine else 'All reminders'}*\n*Upcoming*\n"
+            + ("\n".join(map(line, upcoming)) or "_None scheduled._")
+            + "\n*Sent in the last 72h*\n"
+            + ("\n".join(map(line, sent)) or "_None._")
+        )
+
     def decisions(self, c: CommandContext) -> None:
         rows = self._retrieval.recent(c.workspace_id, kinds=["decision"], limit=15)
         c.respond("*Latest decisions*\n" + self._fmt.memory_lines(rows, "_None yet._"))
@@ -202,6 +226,12 @@ class RelayCommandHandler:
                     f"{'→ ' if i else ''}#{h['id']} ({h['status']}, {h['created_at'][:10]}): {h['content']}"
                     for i, h in enumerate(chain)
                 )
+            )
+        reminder_history = self._reminders.history(memory["id"])
+        if reminder_history:
+            lines.append(
+                "*Reminders:*\n"
+                + "\n".join(f"• {r['kind']} → {r['to']} · {r['status']} · {r['when']}" for r in reminder_history)
             )
         changes = self._memories.changes_log(memory["id"])
         if changes:
@@ -235,6 +265,7 @@ class RelayCommandHandler:
                 return
             self._clock.advance(timedelta(**{CLOCK_UNITS[m.group(2)]: int(m.group(1))}))
         c.respond(f"🕒 Relay time is now *{self._clock.now():%A %d %b %Y, %H:%M}* ({self._clock.tz.key})")
+        threading.Thread(target=self._scheduler.tick, daemon=True).start()
 
     def sync(self, c: CommandContext) -> None:
         c.respond(f"Synced {self._gateway.sync_users(c.workspace_id)} users.")

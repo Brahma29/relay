@@ -30,9 +30,8 @@ class HashEmbedder:
         pass
 
 
-@pytest.fixture
-def container(tmp_path) -> Container:
-    settings = Settings(db_path=str(tmp_path / "relay.db"), tz_name="Asia/Kolkata")
+def make_container(tmp_path, **overrides) -> Container:
+    settings = Settings(db_path=str(tmp_path / "relay.db"), tz_name="Asia/Kolkata", **overrides)
     c = build_container(settings, embedder=HashEmbedder(), model=TestModel())
     c.people.upsert(
         WS,
@@ -44,6 +43,12 @@ def container(tmp_path) -> Container:
     )
     c.messages.set_workspace_url("https://demo.slack.com")
     c.channels.enable(WS, "C1", "general", "U1")
+    return c
+
+
+@pytest.fixture
+def container(tmp_path) -> Container:
+    c = make_container(tmp_path)
     yield c
     c.runner.close()
 
