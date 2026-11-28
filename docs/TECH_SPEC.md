@@ -174,14 +174,19 @@ Format: **Context → Decision → Alternatives → Why → Consequences → Rev
 ### 🧱 D10. Single process on a single Fly Sprite, run as a Sprite service
 - **Decision:** One Python process: Slack adapter, extraction worker, reminder scheduler, retry loop, embeddings,
   agents. It runs as a **Sprite service** (`sprite-env services`, name `relay`, `--http-port 8080`) with a stdlib
-  `/healthz` endpoint. A **GitHub Actions cron** (`keepalive.yml`, every 5 min) wakes the Sprite if needed,
-  starts the service and checks health.
+  `/healthz` endpoint. An **external uptime monitor** (cron-job.org, every 1 min) requests the
+  public `/healthz` URL, which wakes the Sprite and auto-starts the service, and alerts on a 503.
 - **Alternatives:** API service + worker + queue (Redis), Fly Machines; tmux (used initially).
 - **Why:** PRD §13.1 ("deployable in a single Sprite"). The Sprite gives a persistent disk, checkpoints and a private URL.
 - **Correction (2026-11-28):** We first assumed the Socket Mode WebSocket would keep the Sprite awake and ran Relay
   in tmux. The Sprite (`relay`) went **cold** and could not be woken (its host timed out), and tmux has no autostart,
   so Relay was offline. Fix: a new Sprite `relay-2`, Relay as a managed service that auto-starts on HTTP wake, the
   keep-alive cron, and a deploy health check against `/healthz`.
+- **Second correction (2026-11-28):** The keep-alive first ran as a GitHub Actions `schedule` (every 5 min). GitHub
+  never fired it (scheduled runs are best-effort and often skipped on new repos), so `relay-2` also went cold. We
+  replaced it with cron-job.org hitting the now-public `/healthz` URL every minute. Making the URL public is safe
+  because port 8080 serves only `/healthz` (status, bot user id, revision, start time) and 404s everything else.
+  The alternative, putting an org token in a third-party header, would hand out control of the whole Sprites org.
 - **Consequences:** A cold Sprite costs at most one cron interval of downtime. Slack events sent while Relay is
   disconnected may be missed (Socket Mode doesn't queue indefinitely).
 
@@ -284,7 +289,7 @@ Format: **Context → Decision → Alternatives → Why → Consequences → Rev
 | Risk / gap | Impact | Mitigation / plan |
 |---|---|---|
 | Eval set is small (33) and single-language | Real-world precision is unknown | Grow the set with real transcripts; track pass rate per model |
-| Sprite goes cold or its host fails | Bot silent until woken | Sprite service + `/healthz` + 5-min keep-alive cron (D10). If a host is stuck, create a new Sprite and point `SPRITE_NAME` at it (happened once: `relay` → `relay-2`) |
+| Sprite goes cold or its host fails | Bot silent until woken | Sprite service + `/healthz` + 1-min external keep-alive (D10). If a host is stuck, create a new Sprite and point `SPRITE_NAME` at it (happened once: `relay` → `relay-2`) |
 | Bad release | Relay down or misbehaving | Automatic rollback on a failed health check; `scripts/deploy.sh --rollback` for releases that are healthy but wrong (tested both) |
 | Low OpenRouter credit | Calls fail mid-demo | Top up about $5 |
 | Entity graph absent | Multi-hop and customer/product questions weaker | Post-hackathon |

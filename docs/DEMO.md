@@ -82,7 +82,7 @@ If you don't restore, at least run `/relay clock reset`: the time offset persist
 |---|---|
 | Relay doesn't answer | `sprite exec -s relay-2 -- curl -s localhost:8080/healthz` should show `"ok": true` |
 | Not healthy | `sprite exec -s relay-2 -- tail -n 50 ~/relay.log`, then `sprite exec -s relay-2 -- sprite-env services restart relay` |
-| Sprite is cold or unreachable | `sprite info -s relay-2`; trigger the **Keep alive** workflow in GitHub Actions; wait a minute |
+| Sprite is cold or unreachable | `sprite info -s relay-2`; check the cron-job.org job history; `curl https://relay-2-b63ae.sprites.app/healthz` wakes it |
 | A bad deploy | `scripts/deploy.sh --rollback relay-2` |
 | No ✅ on the first message | The mentioned person must be in the workspace; run `/relay sync` and post again |
 | No reminder after a clock jump | `/relay reminders all` shows the scheduled times; jump past them |

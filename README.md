@@ -219,8 +219,9 @@ This is a release-based deploy, the same pattern as Capistrano or Kamal:
 ### CI/CD
 - **`.github/workflows/ci-cd.yml`:** on every push and PR it runs ruff, the format check and pytest. On `main` it
   then deploys to the Sprite named by the `SPRITE_NAME` repo variable.
-- **`.github/workflows/keepalive.yml`:** every 5 minutes it wakes the Sprite, makes sure the service is running and
-  checks `/healthz`.
+- **Keep-alive:** an external uptime monitor ([cron-job.org](https://cron-job.org)) requests the public `/healthz`
+  URL every minute. The request wakes the Sprite and auto-starts the service, and a 503 (Slack disconnected) sends an
+  alert. The URL serves only `/healthz`, which holds no secrets.
 - **Secrets:** GitHub needs only the `SPRITES_TOKEN` secret. Slack tokens stay on the Sprite; the LLM key stays in Fly's gateway.
 
 ---
@@ -272,7 +273,7 @@ The context engine (`services/`, `repositories/`) never imports anything from Sl
 **Known limits:**
 - The 33-scenario eval set is small and single-language; real conversations are messier.
 - Search is brute-force, fine up to about 50k memories.
-- If the Sprite goes cold, Relay can be offline for up to one keep-alive interval.
+- If the Sprite goes cold, Relay can be offline for up to one keep-alive interval (1 minute).
 
 Every decision, with its alternatives and trade-offs, is in [docs/TECH_SPEC.md](docs/TECH_SPEC.md).
 
