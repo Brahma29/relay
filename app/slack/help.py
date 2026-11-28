@@ -16,5 +16,5 @@ I remember decisions, knowledge and commitments from channels I'm enabled in, an
 • `/relay memory [query]` — search memory (or show latest)
 • `/relay show <id>` — details, source and history of a memory
 • `/relay forget <id>` — delete a memory
-• `/relay clock [+1d|+3h|reset]` — demo clock
+• `/relay clock [+1d|+3h|2026-12-03 18:00|reset]` — demo clock (jumps fire due reminders)
 • `/relay sync` — refresh the list of people"""

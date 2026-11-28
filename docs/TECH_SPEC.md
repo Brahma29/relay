@@ -275,7 +275,7 @@ Format: **Context → Decision → Alternatives → Why → Consequences → Rev
 | Agent wiring | Tool results → citations, invalid args returned to model, kind/status rule, create/forget, unknown person | `tests/test_assistant.py` (5, scripted `FunctionModel`) |
 | The monkey, live | Full PRD §17 conversation + 3 questions against the real model through the gateway | `scripts/smoke_llm.py` (manual, about 1¢) |
 | CI | ruff, format, pytest on every push/PR | `.github/workflows/ci-cd.yml` |
-| **Missing** | Scored eval set (PRD §15.4, 30 scenarios) | §9 |
+| The monkey, scored | 33 scenarios (18 extraction, 9 answering, 6 actions) against the real model, clock fixed at a known Wednesday. **33/33 in two consecutive runs** | `evals/` → `evals/RESULTS.md` |
 
 ---
 
@@ -283,7 +283,7 @@ Format: **Context → Decision → Alternatives → Why → Consequences → Rev
 
 | Risk / gap | Impact | Mitigation / plan |
 |---|---|---|
-| Extraction quality unmeasured beyond the smoke test | Unknown precision/recall | Eval suite (next) |
+| Eval set is small (33) and single-language | Real-world precision is unknown | Grow the set with real transcripts; track pass rate per model |
 | Sprite goes cold or its host fails | Bot silent until woken | Sprite service + `/healthz` + 5-min keep-alive cron (D10). If a host is stuck, create a new Sprite and point `SPRITE_NAME` at it (happened once: `relay` → `relay-2`) |
 | Bad release | Relay down or misbehaving | Automatic rollback on a failed health check; `scripts/deploy.sh --rollback` for releases that are healthy but wrong (tested both) |
 | Low OpenRouter credit | Calls fail mid-demo | Top up about $5 |

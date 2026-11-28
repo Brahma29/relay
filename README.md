@@ -10,7 +10,8 @@ documentation or file tickets.
 Built for **Fly.io Hacksgiving 2026**. It runs on a single **Fly Sprite** and uses **Sprites connectors**,
 **services** and **checkpoints**. The product spec is [ContextOS](prd.md).
 
-> 🎥 **Demo:** _link coming soon_ · 📐 **Tech spec & decision log:** [docs/TECH_SPEC.md](docs/TECH_SPEC.md)
+> 🎥 **Demo:** _link coming soon_ · 📐 **Tech spec & decision log:** [docs/TECH_SPEC.md](docs/TECH_SPEC.md) ·
+> ✅ **Evals:** [33/33](evals/RESULTS.md) · 🎬 **Demo runbook:** [docs/DEMO.md](docs/DEMO.md)
 
 ---
 
@@ -50,6 +51,23 @@ Thursday, DM → Rahul
 | ✏️ | **Natural-language task management**: "mark it done", "move it to Monday", "remind Rahul tomorrow at 10", "cancel that follow-up", "remember that…" |
 | ⏰ | **Follow-through**: reminder DMs before the deadline, at it, and after it, then escalation to the person who asked. All rule-based, deduplicated, and re-checked before sending |
 | 🔍 | **Inspectable and correctable**: see the source, decision history, change log and reminder history of any memory; delete anything |
+
+---
+
+## Evaluation
+
+**33/33 scenarios passed in two consecutive runs** against the real model (`claude-haiku-5.5`). Each scenario
+starts from an empty database with the clock fixed at a known Wednesday, so "Friday" and "tomorrow" have one right answer.
+
+| Category | What's tested | Passed |
+|---|---|---|
+| Extraction (18) | Commitments, deadlines with times, owners by name, proposed vs accepted decisions, rationale, supersession, completion, blockers, "one more day", no invented deadlines, small talk ignored, vague ideas not tracked, facts, dedup, events, prompt injection | 18/18 |
+| Answering (9) | Cited current decision, why it changed, overdue work, one person's tasks, the PRD demo question, admits missing context, names the source, due this week, who is waiting on me | 9/9 |
+| Actions (6) | Mark done, move a deadline, reply to a reminder, schedule a reminder for someone, cancel follow-ups, forget | 6/6 |
+
+Full results: [evals/RESULTS.md](evals/RESULTS.md) · scenarios: [evals/scenarios.py](evals/scenarios.py) ·
+run on the Sprite with `python -m evals`. Rules that don't need the LLM (reminder timing, dedup, retries, quiet hours,
+history) are covered by the 28 offline tests.
 
 ---
 
@@ -121,7 +139,7 @@ Slack ──Socket Mode──► SlackService ─► event handler / /relay comm
 | `/relay memory [query]` | Search memory (or show latest) |
 | `/relay show <id>` | Source quote, decision history, change log, reminder history |
 | `/relay forget <id>` | Delete a memory |
-| `/relay clock [+1d\|+3h\|reset]` | **Demo clock**: fast-forward time to fire reminders |
+| `/relay clock [+1d\|+3h\|2026-12-03 18:00\|reset]` | **Demo clock**: jump time (relative or absolute) to fire reminders |
 | `/relay sync` | Refresh the list of people |
 
 **Reactions:** ✅ task tracked · 📌 decision recorded · 🔄 existing item updated · 👀 thinking
@@ -252,7 +270,7 @@ The context engine (`services/`, `repositories/`) never imports anything from Sl
 - Edited or deleted Slack messages.
 
 **Known limits:**
-- Extraction quality is validated by the smoke test, not yet a scored eval set.
+- The 33-scenario eval set is small and single-language; real conversations are messier.
 - Search is brute-force, fine up to about 50k memories.
 - If the Sprite goes cold, Relay can be offline for up to one keep-alive interval.
 

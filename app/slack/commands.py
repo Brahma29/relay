@@ -256,14 +256,19 @@ class RelayCommandHandler:
         c.respond(f"🗑️ Forgot #{memory_id}." if deleted else f"#{memory_id} not found.")
 
     def clock(self, c: CommandContext) -> None:
+        relative = re.fullmatch(r"\+?(\d+)([dhm])", c.arg)
+        absolute = re.fullmatch(r"(\d{4}-\d{2}-\d{2})[ T](\d{1,2}:\d{2})", c.arg)
         if c.arg == "reset":
             self._clock.reset()
+        elif relative:
+            self._clock.advance(timedelta(**{CLOCK_UNITS[relative.group(2)]: int(relative.group(1))}))
+        elif absolute:
+            hour, minute = absolute.group(2).split(":")
+            target = self._clock.parse(f"{absolute.group(1)}T{int(hour):02d}:{minute}")
+            self._clock.advance(target - self._clock.now())
         elif c.arg:
-            m = re.fullmatch(r"\+?(\d+)([dhm])", c.arg)
-            if not m:
-                c.respond("Usage: `/relay clock +1d | +3h | +30m | reset`")
-                return
-            self._clock.advance(timedelta(**{CLOCK_UNITS[m.group(2)]: int(m.group(1))}))
+            c.respond("Usage: `/relay clock +1d | +3h | +30m | 2026-12-03 18:00 | reset`")
+            return
         c.respond(f"🕒 Relay time is now *{self._clock.now():%A %d %b %Y, %H:%M}* ({self._clock.tz.key})")
         threading.Thread(target=self._scheduler.tick, daemon=True).start()
 
