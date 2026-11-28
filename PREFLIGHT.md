@@ -196,18 +196,15 @@ settings:
   token_rotation_enabled: false
 ```
 
-Then:
+The manifest is also in [`slack-manifest.yml`](slack-manifest.yml). Then:
 1. **Basic Information → App-Level Tokens** → generate one with scope `connections:write`. That's `SLACK_APP_TOKEN` (`xapp-…`).
 2. **Install to Workspace** → copy the Bot User OAuth Token. That's `SLACK_BOT_TOKEN` (`xoxb-…`).
 3. Optional: upload an icon under Basic Information → Display Information.
 
-On the Sprite:
+On the Sprite, create the env file **with an editor**, so tokens never end up in shell history:
 
 ```bash
-cat > ~/.relay.env <<'EOF'
-SLACK_BOT_TOKEN=xoxb-...
-SLACK_APP_TOKEN=xapp-...
-EOF
+nano ~/.relay.env        # SLACK_BOT_TOKEN=xoxb-…  and  SLACK_APP_TOKEN=xapp-…  (don't swap them)
 chmod 600 ~/.relay.env
 ```
 
