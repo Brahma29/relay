@@ -10,7 +10,7 @@ documentation or file tickets.
 Built for **Fly.io Hacksgiving 2026**. It runs on a single **Fly Sprite** and uses **Sprites connectors**,
 **services** and **checkpoints**. The product spec is [ContextOS](prd.md).
 
-> 🎥 **Demo:** _link coming soon_ · 📐 **Tech spec & decision log:** [docs/TECH_SPEC.md](docs/TECH_SPEC.md) ·
+> 🎥 **Demo:** [watch on Loom](https://www.loom.com/share/3d3c7f5cc5664ad8a2d464253067362b) · 📐 **Tech spec & decision log:** [docs/TECH_SPEC.md](docs/TECH_SPEC.md) ·
 > ✅ **Evals:** [33/33](evals/RESULTS.md) · 🎬 **Demo runbook:** [docs/DEMO.md](docs/DEMO.md)
 
 ---
