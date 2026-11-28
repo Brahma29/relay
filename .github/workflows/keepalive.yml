@@ -1,0 +1,44 @@
+name: Keep alive
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: keepalive
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    name: Wake Sprite and check Relay health
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SPRITE_NAME: ${{ vars.SPRITE_NAME || 'relay-2' }}
+    steps:
+      - name: Install Sprite CLI
+        run: |
+          curl -fsSL https://sprites.dev/install.sh | bash
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Authenticate Sprite CLI
+        env:
+          SPRITES_TOKEN: ${{ secrets.SPRITES_TOKEN }}
+        run: |
+          sprite org keyring disable >/dev/null 2>&1 || true
+          sprite auth setup --token "$SPRITES_TOKEN"
+
+      - name: Ensure Relay is running and healthy
+        run: |
+          sprite exec -s "$SPRITE_NAME" --no-stdin -- bash -c '
+            sprite-env services start relay >/dev/null 2>&1 || true
+            for _ in $(seq 1 20); do
+              curl -fsS localhost:8080/healthz && exit 0
+              sleep 3
+            done
+            tail -n 30 ~/relay.log
+            exit 1'

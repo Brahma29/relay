@@ -140,4 +140,5 @@ def build_slack_service(c: Container) -> SlackService:
         scheduler=scheduler,
         events=events,
         commands=commands,
+        health_port=c.settings.health_port,
     )

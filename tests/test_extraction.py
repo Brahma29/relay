@@ -137,3 +137,10 @@ def test_people_resolution(container):
     assert container.people.resolve(WS, "Rahul")[0] == "U2"
     assert container.people.resolve(WS, "<@U1>")[0] == "U1"
     assert container.people.resolve(WS, "me", "U2")[0] == "U2"
+
+
+def test_swapped_slack_tokens_are_reported():
+    from app.config import Settings
+
+    settings = Settings(slack_bot_token="xapp-1", slack_app_token="xoxb-1", llm_base_url="u", llm_model="m")
+    assert any("swapped" in p for p in settings.problems())

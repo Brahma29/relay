@@ -27,6 +27,7 @@ class Settings:
     escalate_after_hours: int = 48
     quiet_hours: str = ""
     reminder_interval_seconds: int = 30
+    health_port: int = 8080
 
     @property
     def tz(self) -> ZoneInfo:
@@ -53,6 +54,7 @@ class Settings:
             escalate_after_hours=int(env("RELAY_ESCALATE_AFTER_HOURS", "48")),
             quiet_hours=env("RELAY_QUIET_HOURS", ""),
             reminder_interval_seconds=int(env("RELAY_REMINDER_INTERVAL", "30")),
+            health_port=int(env("RELAY_HEALTH_PORT", "8080")),
         )
 
     def missing(self) -> list[str]:
@@ -63,3 +65,14 @@ class Settings:
             "LLM_MODEL": self.llm_model,
         }
         return [key for key, value in required.items() if not value]
+
+    def problems(self) -> list[str]:
+        issues = [f"{key} is not set" for key in self.missing()]
+        prefixes = {
+            "SLACK_BOT_TOKEN": (self.slack_bot_token, "xoxb-"),
+            "SLACK_APP_TOKEN": (self.slack_app_token, "xapp-"),
+        }
+        for key, (value, prefix) in prefixes.items():
+            if value and not value.startswith(prefix):
+                issues.append(f"{key} should start with {prefix} (are the two Slack tokens swapped?)")
+        return issues

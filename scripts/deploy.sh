@@ -2,8 +2,9 @@
 # Usage: scripts/deploy.sh [sprite-name]
 set -euo pipefail
 export PATH="$HOME/.local/bin:$PATH"
-SPRITE="${1:-${SPRITE_NAME:-relay}}"
-REV="${GIT_SHA:-$(git rev-parse --short HEAD 2>/dev/null || echo dev)$(git diff --quiet HEAD 2>/dev/null || echo -dirty)}"
+SPRITE="${1:-${SPRITE_NAME:-relay-2}}"
+REV="${GIT_SHA:0:7}"
+REV="${REV:-$(git rev-parse --short HEAD 2>/dev/null || echo dev)$(git diff --quiet HEAD 2>/dev/null || echo -dirty)}"
 DEST="/home/sprite/relay"
 cd "$(dirname "$0")/.."
 X() { sprite exec -s "$SPRITE" --no-stdin -- bash -c "$1"; }
@@ -34,19 +35,20 @@ X "rm -rf $DEST/app $DEST/scripts \
 echo "→ Installing locked dependencies (uv sync --frozen --no-dev)"
 X "cd $DEST && chmod +x run.sh && uv sync --frozen --no-dev --quiet"
 
-echo "→ Restarting Relay (tmux session 'relay')"
+echo "→ Restarting Relay (Sprite service 'relay', auto-started on wake)"
 X "tmux kill-session -t relay 2>/dev/null; pkill -f '[a]pp.main' 2>/dev/null; : > ~/relay.log; \
-   cd $DEST && tmux new-session -d -s relay ./run.sh"
+   if sprite-env services get relay >/dev/null 2>&1; then sprite-env services restart relay >/dev/null; \
+   else sprite-env services create relay --cmd $DEST/run.sh --dir $DEST --http-port 8080 --no-stream >/dev/null; fi"
 
-echo "→ Health check (waiting for Slack connection)"
+echo "→ Health check (GET /healthz until Slack is connected)"
 for _ in $(seq 1 30); do
-  if X "grep -q 'Bolt app is running' ~/relay.log"; then
-    X "tail -n 8 ~/relay.log"
+  if X "curl -fsS localhost:8080/healthz 2>/dev/null | grep -q '\"ok\": true'"; then
+    X "curl -s localhost:8080/healthz; echo; tail -n 5 ~/relay.log"
     echo "✅ Relay rev $REV is live on $SPRITE"
     exit 0
   fi
   sleep 3
 done
-echo "❌ Relay did not come up within 90s. Last log lines:"
+echo "❌ Relay did not become healthy within 90s. Last log lines:"
 X "tail -n 40 ~/relay.log"
 exit 1

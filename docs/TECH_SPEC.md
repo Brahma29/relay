@@ -171,12 +171,19 @@ Format: **Context → Decision → Alternatives → Why → Consequences → Rev
   handlers on many threads that share one async HTTP client.
 - **Lesson:** "Typed" output doesn't mean the provider honours the schema. Verify the monkey live.
 
-### 🧱 D10. Single process on a single Fly Sprite
-- **Decision:** One Python process: Slack adapter, extraction worker, retry loop, embeddings, agents.
-- **Alternatives:** API service + worker + queue (Redis), Fly Machines.
+### 🧱 D10. Single process on a single Fly Sprite, run as a Sprite service
+- **Decision:** One Python process: Slack adapter, extraction worker, reminder scheduler, retry loop, embeddings,
+  agents. It runs as a **Sprite service** (`sprite-env services`, name `relay`, `--http-port 8080`) with a stdlib
+  `/healthz` endpoint. A **GitHub Actions cron** (`keepalive.yml`, every 5 min) wakes the Sprite if needed,
+  starts the service and checks health.
+- **Alternatives:** API service + worker + queue (Redis), Fly Machines; tmux (used initially).
 - **Why:** PRD §13.1 ("deployable in a single Sprite"). The Sprite gives a persistent disk, checkpoints and a private URL.
-  The Socket Mode WebSocket counts as activity, so the Sprite stays awake (about $1/day).
-- **Consequences:** If the Sprite itself restarts, Relay stays down until redeployed (tmux isn't autostart). See §8.
+- **Correction (2026-11-28):** We first assumed the Socket Mode WebSocket would keep the Sprite awake and ran Relay
+  in tmux. The Sprite (`relay`) went **cold** and could not be woken (its host timed out), and tmux has no autostart,
+  so Relay was offline. Fix: a new Sprite `relay-2`, Relay as a managed service that auto-starts on HTTP wake, the
+  keep-alive cron, and a deploy health check against `/healthz`.
+- **Consequences:** A cold Sprite costs at most one cron interval of downtime. Slack events sent while Relay is
+  disconnected may be missed (Socket Mode doesn't queue indefinitely).
 
 ### 🧱 D11. Own Slack app in Socket Mode (not the Fly Slack Bot connector)
 - **Decision:** Our own app named **Relay** (manifest in `PREFLIGHT.md`), Socket Mode, slash command `/relay`.
@@ -269,7 +276,7 @@ Format: **Context → Decision → Alternatives → Why → Consequences → Rev
 | Risk / gap | Impact | Mitigation / plan |
 |---|---|---|
 | Extraction quality unmeasured beyond the smoke test | Unknown precision/recall | Eval suite (next) |
-| Sprite restart → Relay down | Bot silent until redeploy | Check before the demo; re-run the workflow; investigate Sprite autostart |
+| Sprite goes cold or its host fails | Bot silent until woken | Sprite service + `/healthz` + 5-min keep-alive cron (D10). If a host is stuck, create a new Sprite and point `SPRITE_NAME` at it (happened once: `relay` → `relay-2`) |
 | No rollback | A bad deploy needs a revert commit | `sprite checkpoint create` before each deploy |
 | Low OpenRouter credit | Calls fail mid-demo | Top up about $5 |
 | Entity graph absent | Multi-hop and customer/product questions weaker | Post-hackathon |

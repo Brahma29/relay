@@ -12,8 +12,8 @@ def main() -> None:
         logging.getLogger(name).setLevel(logging.WARNING)
 
     settings = Settings.from_env()
-    if missing := settings.missing():
-        raise SystemExit(f"Missing env vars: {', '.join(missing)} (see .env.example)")
+    if problems := settings.problems():
+        raise SystemExit("Invalid configuration (see .env.example): " + "; ".join(problems))
 
     container = build_container(settings)
     logging.info("DB at %s; loading embedding model…", settings.db_path)
